@@ -37,7 +37,7 @@ function run(Player)
 			end
 		end
 
-		Spring = requireStuff("https://raw.githubusercontent.com/Quenty/NevermoreEngine/refs/heads/main/src/spring/src/Shared/Spring.lua","Spring")
+		Spring = requireStuff("https://pastefy.app/r0Ayx2VX/raw","Spring")
 	end
 
 
