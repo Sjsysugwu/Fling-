@@ -3914,3 +3914,38 @@ end
 
 task.wait(1)
 run(Players.LocalPlayer)
+
+local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+local SOUND_ID = "rbxassetid://139213483777153"
+
+local function playJumpSound()
+	local sound = Instance.new("Sound")
+	sound.SoundId = SOUND_ID
+	sound.Volume = 1
+	sound.Parent = SoundService
+	sound:Play()
+	Debris:AddItem(sound, 1) -- يختفي بعد ثانيتين
+
+	task.delay(1, function()
+		if sound and sound.Parent and not sound.IsLoaded then
+			warn("الصوت ما تحمّل، الـ ID غالباً مش صالح أو مش مسموح للعبة")
+		end
+	end)
+end
+
+local function setup(char)
+	local humanoid = char:WaitForChild("Humanoid")
+	humanoid.Jumping:Connect(function(isJumping)
+		if isJumping then
+			print("نط")
+			playJumpSound()
+		end
+	end)
+end
+
+if player.Character then setup(player.Character) end
+player.CharacterAdded:Connect(setup)
