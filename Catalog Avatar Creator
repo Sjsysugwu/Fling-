@@ -1,53 +1,195 @@
 
-local players = game:GetService("Players")
+local Players = game:GetService("Players")
 local rs = game:GetService("ReplicatedStorage")
-local lp = players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
--- XR ON / OFF
+local lp = Players.LocalPlayer
+local pg = lp:WaitForChild("PlayerGui")
 local enabled = true
 
-local oldGui = lp.PlayerGui:FindFirstChild("XR_Outfit_Toggle")
-if oldGui then oldGui:Destroy() end
+local old = pg:FindFirstChild("XR_Outfit_Toggle")
+if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "XR_Outfit_Toggle"
 gui.ResetOnSpawn = false
-gui.Parent = lp:WaitForChild("PlayerGui")
+gui.DisplayOrder = 999
+gui.Parent = pg
 
-local toggle = Instance.new("TextButton")
-toggle.Name = "Toggle"
-toggle.Size = UDim2.fromOffset(85, 38)
-toggle.Position = UDim2.new(1, -100, 0, 100)
-toggle.BackgroundColor3 = Color3.fromRGB(255, 0, 25)
-toggle.TextColor3 = Color3.new(1, 1, 1)
-toggle.Font = Enum.Font.GothamBold
-toggle.TextSize = 16
-toggle.Text = "ON"
-toggle.Parent = gui
+-- THEMES
+local THEMES = {
+    RED = {
+        colors = {
+            Color3.fromRGB(10,0,0),
+            Color3.fromRGB(138,3,3),
+            Color3.fromHex("ff0025")
+        },
+        border = Color3.fromHex("ff203c")
+    },
+    GREEN = {
+        colors = {
+            Color3.fromRGB(0,10,0),
+            Color3.fromRGB(3,120,30),
+            Color3.fromRGB(0,255,80)
+        },
+        border = Color3.fromRGB(32,255,100)
+    }
+}
 
-Instance.new("UICorner", toggle).CornerRadius = UDim.new(0, 10)
+-- HOLDER
+local holder = Instance.new("Frame")
+holder.Name = "ToggleButtons"
+holder.Size = UDim2.fromOffset(270,60)
+holder.AnchorPoint = Vector2.new(0.5,0)
+holder.Position = UDim2.new(0.5,0,0,65)
+holder.BackgroundTransparency = 1
+holder.Active = true
+holder.Parent = gui
 
-local function updateToggle()
-    toggle.Text = enabled and "ON" or "OFF"
-    toggle.BackgroundColor3 = enabled
-        and Color3.fromRGB(255, 0, 25)
-        or Color3.fromRGB(30, 30, 30)
+local function makeButton(text,theme,x)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.fromOffset(130,50)
+    btn.Position = UDim2.fromOffset(x,0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = holder
+    btn.ZIndex = 2
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale(1,1)
+    fill.BackgroundColor3 = Color3.new(1,1,1)
+    fill.ZIndex = 1
+    fill.Parent = btn
+
+    Instance.new("UICorner",fill).CornerRadius = UDim.new(0,12)
+
+    local grad = Instance.new("UIGradient")
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0,theme.colors[1]),
+        ColorSequenceKeypoint.new(0.5,theme.colors[2]),
+        ColorSequenceKeypoint.new(1,theme.colors[3])
+    })
+    grad.Parent = fill
+
+    TweenService:Create(
+        grad,
+        TweenInfo.new(4,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,-1),
+        {Rotation=360}
+    ):Play()
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 2
+    stroke.Color = theme.border
+    stroke.Parent = fill
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.fromScale(1,1)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.GothamBlack
+    label.TextSize = 26
+    label.ZIndex = 3
+    label.Parent = btn
+
+    return btn,fill
 end
 
-toggle.Activated:Connect(function()
-    enabled = not enabled
-    updateToggle()
+local onBtn,onFill = makeButton("ON",THEMES.GREEN,5)
+local offBtn,offFill = makeButton("OFF",THEMES.RED,135)
+
+-- REFRESH
+local function refresh()
+    TweenService:Create(onFill,TweenInfo.new(0.2),{
+        BackgroundTransparency = enabled and 0 or 0.6
+    }):Play()
+
+    TweenService:Create(offFill,TweenInfo.new(0.2),{
+        BackgroundTransparency = enabled and 0.6 or 0
+    }):Play()
+end
+
+-- SCREEN BOUNDS
+local function clampPosition(x,y)
+    local camera = workspace.CurrentCamera
+    if not camera then return x,y end
+
+    local screen = camera.ViewportSize
+    local width = holder.AbsoluteSize.X
+    local height = holder.AbsoluteSize.Y
+
+    x = math.clamp(x,width/2,math.max(width/2,screen.X-width/2))
+    y = math.clamp(y,0,math.max(0,screen.Y-height))
+
+    return x,y
+end
+
+-- DRAG
+local dragging = false
+local dragInput
+local dragStart
+local startPosition
+local moved = false
+
+local function beginDrag(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = true
+        moved = false
+        dragInput = input
+        dragStart = input.Position
+        startPosition = holder.Position
+    end
+end
+
+onBtn.InputBegan:Connect(beginDrag)
+offBtn.InputBegan:Connect(beginDrag)
+
+UIS.InputChanged:Connect(function(input)
+    if not dragging then return end
+
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+    and input.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    local delta = input.Position - dragStart
+
+    if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+        moved = true
+    end
+
+    local x = startPosition.X.Offset + delta.X
+    local y = startPosition.Y.Offset + delta.Y
+
+    x,y = clampPosition(x,y)
+
+    holder.Position = UDim2.new(0,x,0,y)
 end)
 
+UIS.InputEnded:Connect(function(input)
+    if input == dragInput
+    or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+        dragInput = nil
+    end
+end)
+
+-- REMOTES
 local function uh()
     local e = rs:FindFirstChild("Events")
+
     if e then
         local r = e:FindFirstChild("CatalogGuiRemote")
         if r then return r end
     end
+
     local r = rs:FindFirstChild("CatalogGuiRemote")
     if r then return r end
-    for _, d in ipairs(rs:GetDescendants()) do
+
+    for _,d in ipairs(rs:GetDescendants()) do
         if d.Name == "CatalogGuiRemote"
         and (d:IsA("RemoteFunction") or d:IsA("RemoteEvent")) then
             return d
@@ -57,13 +199,16 @@ end
 
 local function ins()
     local e = rs:FindFirstChild("Events")
+
     if e then
         local r = e:FindFirstChild("ClientInspectHumanoidDescription")
         if r then return r end
     end
+
     local r = rs:FindFirstChild("ClientInspectHumanoidDescription")
     if r then return r end
-    for _, d in ipairs(rs:GetDescendants()) do
+
+    for _,d in ipairs(rs:GetDescendants()) do
         if d.Name == "ClientInspectHumanoidDescription" then
             return d
         end
@@ -73,17 +218,19 @@ end
 local rem = uh()
 
 local function sf()
-    local g = lp:FindFirstChild("PlayerGui")
-    local v = g and g:FindFirstChild("ViewPlayer")
+    local v = pg:FindFirstChild("ViewPlayer")
     local m = v and v:FindFirstChild("Main")
-        and v.Main:FindFirstChild("Menu")
+    and v.Main:FindFirstChild("Menu")
+
     return m and m:FindFirstChild("ScrollingFrame")
 end
 
+-- COLORS
 local function rgb(c)
     if typeof(c) ~= "Color3" then
         return {r=255,g=255,b=255,IsRGBTable=true}
     end
+
     return {
         r=c.R*255,
         g=c.G*255,
@@ -92,6 +239,7 @@ local function rgb(c)
     }
 end
 
+-- DESCRIPTION
 local function dict(d)
     local p = {
         HatAccessory=d.HatAccessory or "",
@@ -102,6 +250,7 @@ local function dict(d)
         NeckAccessory=d.NeckAccessory or "",
         ShouldersAccessory=d.ShouldersAccessory or "",
         WaistAccessory=d.WaistAccessory or "",
+
         Face=d.Face or 0,
         Head=d.Head or 0,
         Torso=d.Torso or 0,
@@ -109,21 +258,25 @@ local function dict(d)
         RightArm=d.RightArm or 0,
         LeftLeg=d.LeftLeg or 0,
         RightLeg=d.RightLeg or 0,
+
         Shirt=d.Shirt or 0,
         Pants=d.Pants or 0,
         GraphicTShirt=d.GraphicTShirt or 0,
+
         HeadColor=rgb(d.HeadColor),
         TorsoColor=rgb(d.TorsoColor),
         LeftArmColor=rgb(d.LeftArmColor),
         RightArmColor=rgb(d.RightArmColor),
         LeftLegColor=rgb(d.LeftLegColor),
         RightLegColor=rgb(d.RightLegColor),
+
         HeightScale=d.HeightScale or 1,
         WidthScale=d.WidthScale or 1,
         DepthScale=d.DepthScale or 1,
         HeadScale=d.HeadScale or 1,
         BodyTypeScale=d.BodyTypeScale or 0,
         ProportionScale=d.ProportionScale or 0,
+
         ClimbAnimation=d.ClimbAnimation or 0,
         FallAnimation=d.FallAnimation or 0,
         IdleAnimation=d.IdleAnimation or 0,
@@ -132,26 +285,30 @@ local function dict(d)
         RunAnimation=d.RunAnimation or 0,
         SwimAnimation=d.SwimAnimation or 0,
         WalkAnimation=d.WalkAnimation or 0,
+
         MakeupItems={},
         AccessoryRefinements={},
         LayeredAccessories={},
-        StaticFacialAnimation=false,
+        StaticFacialAnimation=false
     }
 
     pcall(function()
         local a = d:GetAccessories(true)
         if type(a) ~= "table" then return end
+
         local o = {}
-        for _, x in ipairs(a) do
+
+        for _,x in ipairs(a) do
             if type(x) == "table" and x.AssetId then
                 o[#o+1] = {
                     AssetId=x.AssetId,
                     AccessoryType=tostring(x.AccessoryType or ""),
                     Order=x.Order,
-                    Puffiness=x.Puffiness,
+                    Puffiness=x.Puffiness
                 }
             end
         end
+
         p.LayeredAccessories=o
     end)
 
@@ -159,30 +316,36 @@ local function dict(d)
 end
 
 local function ser(m,d)
-    if type(m) == "table" and type(m.ToDictionary) == "function" then
+    if type(m) == "table"
+    and type(m.ToDictionary) == "function" then
         local ok,t = pcall(m.ToDictionary,m,d)
-        if ok and type(t) == "table" then return t end
+        if ok and type(t) == "table" then
+            return t
+        end
     end
+
     return dict(d)
 end
 
+-- PLAYER DESCRIPTION
 local function descfrom(plr)
     if not plr then return end
 
     local h = plr.Character
-        and plr.Character:FindFirstChildOfClass("Humanoid")
+    and plr.Character:FindFirstChildOfClass("Humanoid")
 
     if h then
         local ok,live = pcall(function()
             return h:GetAppliedDescription()
         end)
+
         if ok and live and live:IsA("HumanoidDescription") then
             return live,h.RigType
         end
     end
 
     local ok,d = pcall(function()
-        return players:GetHumanoidDescriptionFromUserId(plr.UserId)
+        return Players:GetHumanoidDescriptionFromUserId(plr.UserId)
     end)
 
     if ok and d and d:IsA("HumanoidDescription") then
@@ -190,6 +353,7 @@ local function descfrom(plr)
     end
 end
 
+-- GRAB
 local function grab(s)
     local w = s:FindFirstChild("WearOutfit")
     local plr,mod,desc,rig
@@ -209,16 +373,16 @@ local function grab(s)
 
             for _,v in pairs(u) do
                 if typeof(v) == "Instance" and v:IsA("Player") then
-                    plr=v
+                    plr = v
                 elseif typeof(v) == "Instance"
                 and v:IsA("HumanoidDescription") then
-                    desc=v
+                    desc = v
                 elseif type(v) == "table"
                 and type(v.ToDictionary) == "function" then
-                    mod=v
+                    mod = v
                 elseif typeof(v) == "EnumItem"
                 and v.EnumType == Enum.HumanoidRigType then
-                    rig=v
+                    rig = v
                 end
             end
         end
@@ -229,8 +393,9 @@ local function grab(s)
     end
 
     local live,lrig = descfrom(plr)
+
     if live then
-        desc,rig=live,lrig
+        desc,rig = live,lrig
     end
 
     if typeof(desc) ~= "Instance"
@@ -243,8 +408,9 @@ local function grab(s)
         or Enum.HumanoidRigType.R15
 end
 
+-- WEAR
 local function go(d,m,r)
-    if not enabled then return end
+    if not enabled or not d then return end
 
     rem = rem or uh()
     if not rem then return end
@@ -252,31 +418,32 @@ local function go(d,m,r)
     local p = {
         Action="CreateAndWearHumanoidDescription",
         Properties=ser(m,d),
-        RigType=r or Enum.HumanoidRigType.R15,
+        RigType=r or Enum.HumanoidRigType.R15
     }
 
     pcall(function()
         if rem:IsA("RemoteFunction") then
             rem:InvokeServer(p)
-        else
+        elseif rem:IsA("RemoteEvent") then
             rem:FireServer(p)
         end
     end)
 end
 
+-- VIEW
 local function view(plr,d)
     if not enabled or not plr or not d then return end
 
-    local title = "@"..plr.Name.."'s Current Outfit"
     local payload = {
         HumanoidDescription=d,
-        Title=title,
+        Title="@"..plr.Name.."'s Current Outfit"
     }
 
     local ev = ins()
-    if ev then
+
+    if ev and ev:IsA("BindableEvent") then
         pcall(function()
-            if ev:IsA("BindableEvent") then
+            if enabled then
                 ev:Fire(payload)
             end
         end)
@@ -289,64 +456,234 @@ local function view(plr,d)
     if vb and getconnections then
         for _,c in ipairs(getconnections(vb.Activated)) do
             pcall(function()
-                if enabled and c.Function then c.Function() end
+                if enabled and c.Function then
+                    c.Function()
+                end
             end)
         end
     end
 end
 
-local function ok()
+-- SETUP
+local function setup()
+    if not enabled then return false end
+
     local s = sf()
     if not s then return false end
 
     local v = s:FindFirstChild("ViewOutfit")
     local w = s:FindFirstChild("WearOutfit")
+
     if not v or not w then return false end
 
-    for _,n in ipairs({"StealOutfit","ForceViewOutfit"}) do
-        local o = s:FindFirstChild(n)
-        if o then o:Destroy() end
+    if not s:FindFirstChild("ForceViewOutfit") then
+        local fv = v:Clone()
+        fv.Name = "ForceViewOutfit"
+        fv.Text = "Force View Outfit"
+        fv.LayoutOrder = v.LayoutOrder+1
+        fv.Parent = s
+
+        fv.Activated:Connect(function()
+            if not enabled then return end
+
+            local plr,_,d = grab(s)
+            if plr then view(plr,d) end
+        end)
     end
 
-    local fv = v:Clone()
-    fv.Name = "ForceViewOutfit"
-    fv.Text = "Force View Outfit"
-    fv.LayoutOrder = v.LayoutOrder+1
-    fv.Parent = s
+    if not s:FindFirstChild("StealOutfit") then
+        local st = w:Clone()
+        st.Name = "StealOutfit"
+        st.Text = "Steal Outfit"
+        st.LayoutOrder = w.LayoutOrder+1
+        st.Parent = s
 
-    fv.Activated:Connect(function()
-        if not enabled then return end
-        local plr,_,d = grab(s)
-        if plr then view(plr,d) end
-    end)
+        st.Activated:Connect(function()
+            if not enabled then return end
 
-    local st = w:Clone()
-    st.Name = "StealOutfit"
-    st.Text = "Steal Outfit"
-    st.LayoutOrder = w.LayoutOrder+1
-    st.Parent = s
-
-    st.Activated:Connect(function()
-        if not enabled then return end
-        local plr,m,d,r = grab(s)
-        if plr then go(d,m,r) end
-    end)
+            local plr,m,d,r = grab(s)
+            if plr then go(d,m,r) end
+        end)
+    end
 
     return true
 end
 
+-- OFF
+local function turnOff()
+    enabled = false
+
+    local s = sf()
+
+    if s then
+        for _,name in ipairs({
+            "StealOutfit",
+            "ForceViewOutfit"
+        }) do
+            local b = s:FindFirstChild(name)
+            if b then b:Destroy() end
+        end
+    end
+
+    refresh()
+end
+
+-- ON
+local function turnOn()
+    enabled = true
+    refresh()
+    setup()
+end
+
+onBtn.Activated:Connect(turnOn)
+offBtn.Activated:Connect(turnOff)
+
+-- INITIALIZE
+refresh()
+
 task.spawn(function()
-    for _ = 1,60 do
-        if ok() then break end
+    for _=1,60 do
+        if not enabled then break end
+        if setup() then break end
         task.wait(1)
     end
 end)
 
-lp.PlayerGui.ChildAdded:Connect(function(c)
+pg.ChildAdded:Connect(function(c)
     if c.Name == "ViewPlayer" then
         task.wait(0.3)
-        if enabled then ok() end
+        if enabled then setup() end
     end
 end)
 
-updateToggle()
+-- KEEP HOLDER INSIDE SCREEN ON RESIZE
+local camera = workspace.CurrentCamera
+
+if camera then
+    camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        local x,y = clampPosition(
+            holder.Position.X.Offset,
+            holder.Position.Y.Offset
+        )
+        holder.Position = UDim2.new(0,x,0,y)
+    end)
+end
+
+
+-- 💚 XR GREEN LEGENDARY INTRO
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "XR_GREEN_INTRO"
+gui.IgnoreGuiInset = true
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local GREEN = Color3.fromRGB(0,255,65)
+local DARK_GREEN = Color3.fromRGB(0,90,25)
+
+local function playSound(id)
+    local s = Instance.new("Sound")
+    s.SoundId = "rbxassetid://" .. id
+    s.Volume = 1
+    s.Parent = gui
+    s:Play()
+    Debris:AddItem(s,5)
+end
+
+local function createLetter(char, offset, soundId)
+    local label = Instance.new("TextLabel")
+    label.AnchorPoint = Vector2.new(0.5,0.5)
+    label.Size = UDim2.fromOffset(150,160)
+    label.Position = UDim2.new(0.5,offset,0.55,0)
+    label.BackgroundTransparency = 1
+    label.Text = char
+    label.Font = Enum.Font.GothamBlack
+    label.TextSize = 120
+    label.TextColor3 = GREEN
+    label.TextStrokeColor3 = DARK_GREEN
+    label.TextStrokeTransparency = 0
+    label.Parent = gui
+
+    playSound(soundId)
+    return label
+end
+
+-- X
+local X = createLetter("X",-65,120261963760867)
+task.wait(0.8)
+
+-- R
+local R = createLetter("R",65,133658250004033)
+task.wait(0.8)
+
+-- XR MOVE UP
+local info = TweenInfo.new(
+    1.5,
+    Enum.EasingStyle.Quint,
+    Enum.EasingDirection.Out
+)
+
+TweenService:Create(X,info,{
+    Position = UDim2.new(0.5,-20,0.12,0),
+    Size = UDim2.fromOffset(45,50),
+    TextSize = 40
+}):Play()
+
+TweenService:Create(R,info,{
+    Position = UDim2.new(0.5,20,0.12,0),
+    Size = UDim2.fromOffset(45,50),
+    TextSize = 40
+}):Play()
+
+task.wait(1.5)
+
+-- 💚 SMALL IMAGE
+local image = Instance.new("ImageLabel")
+image.Name = "XR_Image"
+image.AnchorPoint = Vector2.new(0.5,0.5)
+image.Size = UDim2.fromOffset(60,60)
+image.Position = UDim2.new(0.5,0,0.24,0)
+image.BackgroundTransparency = 1
+image.Image = "rbxassetid://76734497827439"
+image.ImageTransparency = 1
+image.Parent = gui
+
+-- GREEN BORDER
+local stroke = Instance.new("UIStroke")
+stroke.Color = GREEN
+stroke.Thickness = 3
+stroke.Transparency = 0
+stroke.Parent = image
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0,10)
+corner.Parent = image
+
+-- IMAGE APPEAR
+TweenService:Create(image,
+    TweenInfo.new(1,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
+    {ImageTransparency = 0}
+):Play()
+
+-- 💚 GREEN GLOW
+task.spawn(function()
+    while gui.Parent and image.Parent do
+        TweenService:Create(stroke,
+            TweenInfo.new(0.7),
+            {Thickness = 6,Transparency = 0.2}
+        ):Play()
+        task.wait(0.7)
+
+        TweenService:Create(stroke,
+            TweenInfo.new(0.7),
+            {Thickness = 2,Transparency = 0}
+        ):Play()
+        task.wait(0.7)
+    end
+end)
