@@ -1,0 +1,1301 @@
+-- 👑 XR TORNADO HUB (ULTRA NEON GREEN & OBSIDIAN EDITION)
+-- by A_A + XR
+-- =========================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local GUI_NAME = "XR_Tornado_GUI"
+local IMAGE_ID = "rbxassetid://118460050422445"
+
+-- =========================================================
+-- SOUND SYSTEM (UNIQUE SOUND PER MODE)
+-- =========================================================
+
+local modeSounds = {
+    HeadStar = {SoundId = "rbxassetid://9114223178", Pitch = 1.2, Volume = 0.7},
+    DNA = {SoundId = "rbxassetid://9114223178", Pitch = 0.9, Volume = 0.75},
+    Attack = {SoundId = "rbxassetid://9114223178", Pitch = 1.6, Volume = 0.95},
+    Sky = {SoundId = "rbxassetid://9114223178", Pitch = 0.6, Volume = 0.65},
+    Tornado = {SoundId = "rbxassetid://9114223178", Pitch = 1.4, Volume = 1.0},
+    TargetFollow = {SoundId = "rbxassetid://9114223178", Pitch = 1.0, Volume = 0.8}
+}
+
+local CurrentActiveSound = Instance.new("Sound")
+CurrentActiveSound.Name = "XR_Active_Sound"
+CurrentActiveSound.Looped = true
+CurrentActiveSound.Parent = SoundService
+
+local ClickSound = Instance.new("Sound")
+ClickSound.Name = "XR_Click_Sound"
+ClickSound.SoundId = "rbxassetid://12221967"
+ClickSound.Volume = 0.5
+ClickSound.Parent = SoundService
+
+local function playModeSound(modeName, speedMultiplier)
+    local config = modeSounds[modeName]
+    if config then
+        CurrentActiveSound.SoundId = config.SoundId
+        CurrentActiveSound.Volume = config.Volume
+        CurrentActiveSound.Pitch = math.clamp(config.Pitch * (0.8 + (speedMultiplier * 0.01)), 0.5, 3.0)
+        if not CurrentActiveSound.IsPlaying then
+            CurrentActiveSound:Play()
+        end
+    end
+end
+
+local function stopModeSound()
+    if CurrentActiveSound.IsPlaying then
+        CurrentActiveSound:Stop()
+    end
+end
+
+-- =========================================================
+-- DEVICE SELECTOR
+-- =========================================================
+
+local oldGui = PlayerGui:FindFirstChild(GUI_NAME)
+if oldGui then oldGui:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = GUI_NAME
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.DisplayOrder = 999999
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = PlayerGui
+
+local DeviceFrame = Instance.new("Frame")
+DeviceFrame.Name = "DeviceSelector"
+DeviceFrame.Size = UDim2.new(0, 330, 0, 390)
+DeviceFrame.Position = UDim2.new(0.5, -165, 0.5, -195)
+DeviceFrame.BackgroundColor3 = Color3.fromRGB(3, 8, 5)
+DeviceFrame.BorderSizePixel = 0
+DeviceFrame.Active = true
+DeviceFrame.ZIndex = 100
+DeviceFrame.Parent = ScreenGui
+
+Instance.new("UICorner", DeviceFrame).CornerRadius = UDim.new(0, 18)
+
+local DeviceStroke = Instance.new("UIStroke")
+DeviceStroke.Thickness = 2.5
+DeviceStroke.Color = Color3.fromRGB(0, 255, 100)
+DeviceStroke.Parent = DeviceFrame
+
+local DeviceTitle = Instance.new("TextLabel")
+DeviceTitle.Size = UDim2.new(1, -20, 0, 38)
+DeviceTitle.Position = UDim2.new(0, 10, 0, 8)
+DeviceTitle.BackgroundTransparency = 1
+DeviceTitle.Text = "👑 XR TORNADO 👑"
+DeviceTitle.TextColor3 = Color3.fromRGB(50, 255, 150)
+DeviceTitle.TextSize = 20
+DeviceTitle.Font = Enum.Font.GothamBlack
+DeviceTitle.TextStrokeTransparency = 0.1
+DeviceTitle.TextStrokeColor3 = Color3.fromRGB(0, 120, 40)
+DeviceTitle.ZIndex = 102
+DeviceTitle.Parent = DeviceFrame
+
+local DeviceSub = Instance.new("TextLabel")
+DeviceSub.Size = UDim2.new(1, -20, 0, 25)
+DeviceSub.Position = UDim2.new(0, 10, 0, 44)
+DeviceSub.BackgroundTransparency = 1
+DeviceSub.Text = "Choose your device"
+DeviceSub.TextColor3 = Color3.fromRGB(150, 255, 200)
+DeviceSub.TextSize = 12
+DeviceSub.Font = Enum.Font.GothamBold
+DeviceSub.ZIndex = 102
+DeviceSub.Parent = DeviceFrame
+
+local DeviceImage = Instance.new("ImageLabel")
+DeviceImage.Name = "DeviceImage"
+DeviceImage.Size = UDim2.new(0, 180, 0, 180)
+DeviceImage.Position = UDim2.new(0.5, -90, 0, 72)
+DeviceImage.BackgroundTransparency = 1
+DeviceImage.Image = IMAGE_ID
+DeviceImage.ScaleType = Enum.ScaleType.Fit
+DeviceImage.ZIndex = 101
+DeviceImage.Parent = DeviceFrame
+
+Instance.new("UICorner", DeviceImage).CornerRadius = UDim.new(0, 15)
+
+local ImageStroke = Instance.new("UIStroke")
+ImageStroke.Thickness = 1.5
+ImageStroke.Color = Color3.fromRGB(0, 255, 100)
+ImageStroke.Parent = DeviceImage
+
+local function deviceButton(name, text, x)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Size = UDim2.new(0, 135, 0, 58)
+    b.Position = UDim2.new(0, x, 1, -78)
+    b.BackgroundColor3 = Color3.fromRGB(5, 22, 12)
+    b.Text = text
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.TextSize = 14
+    b.Font = Enum.Font.GothamBlack
+    b.AutoButtonColor = false
+    b.ZIndex = 105
+    b.Parent = DeviceFrame
+
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+
+    local s = Instance.new("UIStroke")
+    s.Thickness = 1.5
+    s.Color = Color3.fromRGB(0, 255, 120)
+    s.Parent = b
+
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 16, 9)),
+        ColorSequenceKeypoint.new(0.3, Color3.fromRGB(0, 100, 50)),
+        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 130)),
+        ColorSequenceKeypoint.new(0.7, Color3.fromRGB(0, 140, 70)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 16, 9))
+    })
+    g.Offset = Vector2.new(-1, 0)
+    g.Parent = b
+
+    task.spawn(function()
+        while b.Parent do
+            g.Offset = Vector2.new(-1, 0)
+            local tw = TweenService:Create(
+                g,
+                TweenInfo.new(2.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+                {Offset = Vector2.new(1, 0)}
+            )
+            tw:Play()
+            tw.Completed:Wait()
+            task.wait(0.1)
+        end
+    end)
+
+    return b
+end
+
+local PhoneButton = deviceButton("PhoneButton", "📱 PHONE", 15)
+local PCButton = deviceButton("PCButton", "💻 PC", 180)
+
+-- =========================================================
+-- VARIABLES & SPEEDS
+-- =========================================================
+
+local isHeadStarActive = false
+local isDNAActive = false
+local isAttackActive = false
+local isSkyActive = false
+local isTornadoActive = false
+local isTargetFollowActive = false
+
+local buttonSpeeds = {
+    HeadStar = 20,
+    DNA = 20,
+    Attack = 20,
+    Sky = 20,
+    Tornado = 20,
+    TargetFollow = 20
+}
+
+local selectedTargetMode = "Me"
+local targetPlayer = LocalPlayer
+local activeProps = {}
+local globalItemCount = 0
+
+local HEAD_STAR_MAX = 1000
+local HEAD_STAR_HEIGHT = 18
+local SPIRAL_START_RADIUS = 6
+local SPIRAL_SPACING = 4
+local SPIRAL_TURN = 0.42
+local SPIRAL_WAVE = 2
+local SPIRAL_RADIUS_WAVE = 1.5
+local SPIRAL_RANDOM_DISTANCE = 1.5
+local SPIRAL_RANDOM_ANGLE = 0.12
+
+local DNA_HEIGHT = 5
+local DNA_RADIUS = 6
+local DNA_STEP_HEIGHT = 1.6
+local DNA_WAVE = 0.8
+
+local HIGH_SKY_ALTITUDE = 1200
+
+-- =========================================================
+-- START HUB
+-- =========================================================
+
+local function StartHub(device)
+
+    DeviceFrame:Destroy()
+
+    local mainW = 320
+    local mainH = 350
+    local scale = 0.8
+
+    if device == "Phone" then
+        mainW = 320
+        mainH = 350
+        scale = 0.82
+    elseif device == "PC" then
+        mainW = 340
+        mainH = 360
+        scale = 1
+    end
+
+    local Main = Instance.new("Frame")
+    Main.Name = "Main"
+    Main.Size = UDim2.new(0, mainW, 0, mainH)
+    Main.Position = UDim2.new(0.5, -mainW/2, 0.3, 0)
+    Main.BackgroundColor3 = Color3.fromRGB(3, 8, 5)
+    Main.BorderSizePixel = 0
+    Main.Active = true
+    Main.ZIndex = 1
+    Main.Parent = ScreenGui
+
+    Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 14)
+
+    local UIScale = Instance.new("UIScale")
+    UIScale.Name = "DeviceScale"
+    UIScale.Scale = scale
+    UIScale.Parent = Main
+
+    local MainStroke = Instance.new("UIStroke")
+    MainStroke.Thickness = 2.5
+    MainStroke.Color = Color3.fromRGB(0, 255, 120)
+    MainStroke.Parent = Main
+
+    local Background = Instance.new("ImageLabel")
+    Background.Name = "Background"
+    Background.Size = UDim2.new(1, 0, 1, 0)
+    Background.BackgroundTransparency = 1
+    Background.Image = IMAGE_ID
+    Background.ImageTransparency = 0.05
+    Background.ScaleType = Enum.ScaleType.Crop
+    Background.ZIndex = 1
+    Background.Parent = Main
+
+    Instance.new("UICorner", Background).CornerRadius = UDim.new(0, 14)
+
+    -- TITLE
+    local Title = Instance.new("TextLabel")
+    Title.Size = UDim2.new(1, -78, 0, 32)
+    Title.Position = UDim2.new(0, 10, 0, 3)
+    Title.BackgroundTransparency = 1
+    Title.Text = "👑 XR TORNADO 👑"
+    Title.TextColor3 = Color3.fromRGB(0, 255, 150)
+    Title.TextSize = 18
+    Title.Font = Enum.Font.GothamBlack
+    Title.TextXAlignment = Enum.TextXAlignment.Left
+    Title.TextYAlignment = Enum.TextYAlignment.Center
+    Title.TextStrokeTransparency = 0.15
+    Title.TextStrokeColor3 = Color3.fromRGB(0, 90, 35)
+    Title.ZIndex = 50
+    Title.Parent = Main
+
+    local TitleGlow = Instance.new("UIStroke")
+    TitleGlow.Name = "LuxuryGlow"
+    TitleGlow.Thickness = 2
+    TitleGlow.Transparency = 0.15
+    TitleGlow.Color = Color3.fromRGB(0, 255, 160)
+    TitleGlow.Parent = Title
+
+    -- CLOSE / MINIMIZE
+    local CloseButton = Instance.new("TextButton")
+    CloseButton.Name = "CloseButton"
+    CloseButton.Size = UDim2.new(0, 28, 0, 28)
+    CloseButton.Position = UDim2.new(1, -34, 0, 5)
+    CloseButton.BackgroundColor3 = Color3.fromRGB(10, 55, 25)
+    CloseButton.Text = "X"
+    CloseButton.TextColor3 = Color3.fromRGB(0, 255, 150)
+    CloseButton.TextSize = 15
+    CloseButton.Font = Enum.Font.GothamBold
+    CloseButton.ZIndex = 30
+    CloseButton.AutoButtonColor = false
+    CloseButton.Parent = Main
+    Instance.new("UICorner", CloseButton).CornerRadius = UDim.new(0, 7)
+
+    local MinButton = Instance.new("TextButton")
+    MinButton.Name = "MinimizeButton"
+    MinButton.Size = UDim2.new(0, 28, 0, 28)
+    MinButton.Position = UDim2.new(1, -66, 0, 5)
+    MinButton.BackgroundColor3 = Color3.fromRGB(8, 35, 18)
+    MinButton.Text = "-"
+    MinButton.TextColor3 = Color3.fromRGB(0, 255, 150)
+    MinButton.TextSize = 15
+    MinButton.Font = Enum.Font.GothamBold
+    MinButton.ZIndex = 30
+    MinButton.Parent = Main
+    Instance.new("UICorner", MinButton).CornerRadius = UDim.new(0, 7)
+
+    -- TARGET
+    local TargetButton = Instance.new("TextButton")
+    TargetButton.Name = "TargetButton"
+    TargetButton.Size = UDim2.new(1, -20, 0, 34)
+    TargetButton.Position = UDim2.new(0, 10, 0, 38)
+    TargetButton.BackgroundColor3 = Color3.fromRGB(6, 24, 14)
+    TargetButton.Text = "🎯 TARGET: ME ▼"
+    TargetButton.TextColor3 = Color3.fromRGB(220, 255, 230)
+    TargetButton.TextSize = 12
+    TargetButton.Font = Enum.Font.GothamBold
+    TargetButton.ZIndex = 25
+    TargetButton.Parent = Main
+    Instance.new("UICorner", TargetButton).CornerRadius = UDim.new(0, 8)
+
+    local TargetStroke = Instance.new("UIStroke")
+    TargetStroke.Thickness = 1.2
+    TargetStroke.Color = Color3.fromRGB(0, 255, 120)
+    TargetStroke.Parent = TargetButton
+
+    -- PROFILE CARD
+    local ProfileCard = Instance.new("Frame")
+    ProfileCard.Name = "ProfileCard"
+    ProfileCard.Size = UDim2.new(1, -20, 0, 62)
+    ProfileCard.Position = UDim2.new(0, 10, 0, 77)
+    ProfileCard.BackgroundColor3 = Color3.fromRGB(5, 18, 10)
+    ProfileCard.BackgroundTransparency = 0.08
+    ProfileCard.BorderSizePixel = 0
+    ProfileCard.ZIndex = 25
+    ProfileCard.Parent = Main
+    Instance.new("UICorner", ProfileCard).CornerRadius = UDim.new(0, 9)
+
+    local ProfileStroke = Instance.new("UIStroke")
+    ProfileStroke.Thickness = 1.5
+    ProfileStroke.Color = Color3.fromRGB(0, 255, 140)
+    ProfileStroke.Parent = ProfileCard
+
+    local Avatar = Instance.new("ImageLabel")
+    Avatar.Size = UDim2.new(0, 48, 0, 48)
+    Avatar.Position = UDim2.new(0, 7, 0, 7)
+    Avatar.BackgroundColor3 = Color3.fromRGB(10, 30, 18)
+    Avatar.BorderSizePixel = 0
+    Avatar.ZIndex = 27
+    Avatar.Parent = ProfileCard
+    Instance.new("UICorner", Avatar).CornerRadius = UDim.new(1, 0)
+
+    local DisplayNameLabel = Instance.new("TextLabel")
+    DisplayNameLabel.Size = UDim2.new(1, -66, 0, 24)
+    DisplayNameLabel.Position = UDim2.new(0, 62, 0, 5)
+    DisplayNameLabel.BackgroundTransparency = 1
+    DisplayNameLabel.Text = "Display Name"
+    DisplayNameLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
+    DisplayNameLabel.TextSize = 13
+    DisplayNameLabel.Font = Enum.Font.GothamBold
+    DisplayNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    DisplayNameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    DisplayNameLabel.ZIndex = 28
+    DisplayNameLabel.Parent = ProfileCard
+
+    local UsernameLabel = Instance.new("TextLabel")
+    UsernameLabel.Size = UDim2.new(1, -66, 0, 22)
+    UsernameLabel.Position = UDim2.new(0, 62, 0, 30)
+    UsernameLabel.BackgroundTransparency = 1
+    UsernameLabel.Text = "@Username"
+    UsernameLabel.TextColor3 = Color3.fromRGB(160, 230, 180)
+    UsernameLabel.TextSize = 11
+    UsernameLabel.Font = Enum.Font.Gotham
+    UsernameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    UsernameLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    UsernameLabel.ZIndex = 28
+    UsernameLabel.Parent = ProfileCard
+
+    local function getAvatar(userId)
+        local success, image = pcall(function()
+            return Players:GetUserThumbnailAsync(
+                userId,
+                Enum.ThumbnailType.HeadShot,
+                Enum.ThumbnailSize.Size150x150
+            )
+        end)
+        return success and image or ""
+    end
+
+    local function showProfile(player)
+        if not player then
+            ProfileCard.Visible = false
+            return
+        end
+
+        ProfileCard.Visible = true
+        DisplayNameLabel.Text = "Display: " .. player.DisplayName
+        UsernameLabel.Text = "@" .. player.Name
+
+        task.spawn(function()
+            local image = getAvatar(player.UserId)
+            if targetPlayer == player then
+                Avatar.Image = image
+            end
+        end)
+    end
+
+    -- PLAYER LIST DROPDOWN
+    local Dropdown = Instance.new("ScrollingFrame")
+    Dropdown.Name = "PlayerList"
+    Dropdown.Size = UDim2.new(1, -20, 0, 180)
+    Dropdown.Position = UDim2.new(0, 10, 0, 77)
+    Dropdown.BackgroundColor3 = Color3.fromRGB(3, 12, 6)
+    Dropdown.BorderSizePixel = 0
+    Dropdown.ScrollBarThickness = 5
+    Dropdown.CanvasSize = UDim2.new(0, 0, 0, 0)
+    Dropdown.Visible = false
+    Dropdown.ZIndex = 200
+    Dropdown.Parent = Main
+    Instance.new("UICorner", Dropdown).CornerRadius = UDim.new(0, 10)
+
+    local DropdownLayout = Instance.new("UIListLayout")
+    DropdownLayout.Padding = UDim.new(0, 6)
+    DropdownLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    DropdownLayout.Parent = Dropdown
+
+    local DropdownPadding = Instance.new("UIPadding")
+    DropdownPadding.PaddingTop = UDim.new(0, 7)
+    DropdownPadding.PaddingBottom = UDim.new(0, 7)
+    DropdownPadding.PaddingLeft = UDim.new(0, 6)
+    DropdownPadding.PaddingRight = UDim.new(0, 6)
+    DropdownPadding.Parent = Dropdown
+
+    local function updateTargetText()
+        if not targetPlayer then targetPlayer = LocalPlayer end
+        TargetButton.Text = "🎯 TARGET: " .. targetPlayer.DisplayName .. " ▼"
+        showProfile(targetPlayer)
+    end
+
+    local function createPlayerButton(player, order)
+        local Button = Instance.new("TextButton")
+        Button.Size = UDim2.new(1, 0, 0, 55)
+        Button.BackgroundColor3 = Color3.fromRGB(6, 25, 14)
+        Button.BorderSizePixel = 0
+        Button.Text = ""
+        Button.AutoButtonColor = false
+        Button.LayoutOrder = order
+        Button.ZIndex = 210
+        Button.Parent = Dropdown
+        Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 8)
+
+        local SmallAvatar = Instance.new("ImageLabel")
+        SmallAvatar.Size = UDim2.new(0, 43, 0, 43)
+        SmallAvatar.Position = UDim2.new(0, 6, 0, 6)
+        SmallAvatar.BackgroundColor3 = Color3.fromRGB(10, 35, 18)
+        SmallAvatar.BorderSizePixel = 0
+        SmallAvatar.ZIndex = 211
+        SmallAvatar.Parent = Button
+        Instance.new("UICorner", SmallAvatar).CornerRadius = UDim.new(1, 0)
+
+        local NameLabel = Instance.new("TextLabel")
+        NameLabel.Size = UDim2.new(1, -60, 0, 25)
+        NameLabel.Position = UDim2.new(0, 57, 0, 5)
+        NameLabel.BackgroundTransparency = 1
+        NameLabel.Text = player.DisplayName
+        NameLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
+        NameLabel.TextSize = 13
+        NameLabel.Font = Enum.Font.GothamBold
+        NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+        NameLabel.ZIndex = 212
+        NameLabel.Parent = Button
+
+        local UserLabel = Instance.new("TextLabel")
+        UserLabel.Size = UDim2.new(1, -60, 0, 21)
+        UserLabel.Position = UDim2.new(0, 57, 0, 29)
+        UserLabel.BackgroundTransparency = 1
+        UserLabel.Text = "@" .. player.Name
+        UserLabel.TextColor3 = Color3.fromRGB(160, 230, 180)
+        UserLabel.TextSize = 11
+        UserLabel.Font = Enum.Font.Gotham
+        UserLabel.TextXAlignment = Enum.TextXAlignment.Left
+        UserLabel.ZIndex = 212
+        UserLabel.Parent = Button
+
+        task.spawn(function()
+            SmallAvatar.Image = getAvatar(player.UserId)
+        end)
+
+        Button.Activated:Connect(function()
+            if not player.Parent then return end
+            targetPlayer = player
+            selectedTargetMode = "Player"
+            updateTargetText()
+            Dropdown.Visible = false
+        end)
+    end
+
+    local function refreshTargets()
+        for _, child in ipairs(Dropdown:GetChildren()) do
+            if child:IsA("TextButton") then
+                child:Destroy()
+            end
+        end
+
+        local list = {}
+        for _, player in ipairs(Players:GetPlayers()) do
+            table.insert(list, player)
+        end
+
+        table.sort(list, function(a, b)
+            return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+        end)
+
+        for index, player in ipairs(list) do
+            createPlayerButton(player, index)
+        end
+
+        Dropdown.CanvasSize = UDim2.new(0, 0, 0, (#list * 61) + 14)
+    end
+
+    TargetButton.Activated:Connect(function()
+        Dropdown.Visible = not Dropdown.Visible
+        if Dropdown.Visible then
+            refreshTargets()
+            ProfileCard.Visible = false
+        else
+            ProfileCard.Visible = true
+        end
+    end)
+
+    -- GRADIENT ANIMATION
+    local LuxuryButtonGradients = {}
+
+    local function addLuxuryGradient(button)
+        local gradient = Instance.new("UIGradient")
+        gradient.Name = "GreenLuxuryGradient"
+        gradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(4, 16, 9)),
+            ColorSequenceKeypoint.new(0.25, Color3.fromRGB(0, 80, 40)),
+            ColorSequenceKeypoint.new(0.48, Color3.fromRGB(0, 220, 110)),
+            ColorSequenceKeypoint.new(0.62, Color3.fromRGB(0, 255, 150)),
+            ColorSequenceKeypoint.new(0.80, Color3.fromRGB(0, 120, 60)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 16, 9))
+        })
+        gradient.Offset = Vector2.new(-1, 0)
+        gradient.Parent = button
+
+        table.insert(LuxuryButtonGradients, gradient)
+    end
+
+    task.spawn(function()
+        while ScreenGui and ScreenGui.Parent do
+            for _, gradient in ipairs(LuxuryButtonGradients) do
+                if gradient and gradient.Parent then
+                    gradient.Offset = Vector2.new(-1, 0)
+                    local move = TweenService:Create(
+                        gradient,
+                        TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+                        {Offset = Vector2.new(1, 0)}
+                    )
+                    move:Play()
+                end
+            end
+            task.wait(2.35)
+        end
+    end)
+
+    -- POPUP SPEED MENU FOR EACH BUTTON (CLICK ON ARROW OPENS / CLICK AGAIN CLOSES)
+    local activeSpeedPanels = {}
+
+    local function toggleSpeedMenu(nameKey, containerObj)
+        if activeSpeedPanels[nameKey] then
+            activeSpeedPanels[nameKey]:Destroy()
+            activeSpeedPanels[nameKey] = nil
+            local arrowBtn = containerObj:FindFirstChild("Arrow")
+            if arrowBtn then arrowBtn.Text = "▼" end
+            return
+        end
+
+        for key, panel in pairs(activeSpeedPanels) do
+            if panel then panel:Destroy() end
+            activeSpeedPanels[key] = nil
+        end
+
+        local arrowBtn = containerObj:FindFirstChild("Arrow")
+        if arrowBtn then arrowBtn.Text = "▲" end
+
+        local Menu = Instance.new("Frame")
+        Menu.Name = nameKey .. "SpeedMenu"
+        Menu.Size = UDim2.new(0, 210, 0, 42)
+        Menu.Position = UDim2.new(0.5, -105, 0, containerObj.Position.Y.Offset - 46)
+        Menu.BackgroundColor3 = Color3.fromRGB(4, 15, 9)
+        Menu.BorderSizePixel = 0
+        Menu.ZIndex = 300
+        Menu.Parent = Main
+
+        Instance.new("UICorner", Menu).CornerRadius = UDim.new(0, 8)
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1.5
+        stroke.Color = Color3.fromRGB(0, 255, 120)
+        stroke.Parent = Menu
+
+        local Label = Instance.new("TextLabel")
+        Label.Size = UDim2.new(0, 75, 1, 0)
+        Label.Position = UDim2.new(0, 5, 0, 0)
+        Label.BackgroundTransparency = 1
+        Label.Text = "⚡ " .. tostring(buttonSpeeds[nameKey])
+        Label.TextColor3 = Color3.fromRGB(0, 255, 150)
+        Label.TextSize = 11
+        Label.Font = Enum.Font.GothamBold
+        Label.ZIndex = 301
+        Label.Parent = Menu
+
+        local MinusBtn = Instance.new("TextButton")
+        MinusBtn.Size = UDim2.new(0, 26, 0, 26)
+        MinusBtn.Position = UDim2.new(0, 82, 0, 8)
+        MinusBtn.BackgroundColor3 = Color3.fromRGB(10, 40, 20)
+        MinusBtn.Text = "-"
+        MinusBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+        MinusBtn.TextSize = 14
+        MinusBtn.Font = Enum.Font.GothamBold
+        MinusBtn.ZIndex = 301
+        MinusBtn.Parent = Menu
+        Instance.new("UICorner", MinusBtn).CornerRadius = UDim.new(0, 5)
+
+        local PlusBtn = Instance.new("TextButton")
+        PlusBtn.Size = UDim2.new(0, 26, 0, 26)
+        PlusBtn.Position = UDim2.new(0, 112, 0, 8)
+        PlusBtn.BackgroundColor3 = Color3.fromRGB(10, 40, 20)
+        PlusBtn.Text = "+"
+        PlusBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+        PlusBtn.TextSize = 14
+        PlusBtn.Font = Enum.Font.GothamBold
+        PlusBtn.ZIndex = 301
+        PlusBtn.Parent = Menu
+        Instance.new("UICorner", PlusBtn).CornerRadius = UDim.new(0, 5)
+
+        local MaxBtn = Instance.new("TextButton")
+        MaxBtn.Size = UDim2.new(0, 58, 0, 26)
+        MaxBtn.Position = UDim2.new(1, -64, 0, 8)
+        MaxBtn.BackgroundColor3 = Color3.fromRGB(0, 140, 70)
+        MaxBtn.Text = "🚀 100"
+        MaxBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        MaxBtn.TextSize = 10
+        MaxBtn.Font = Enum.Font.GothamBlack
+        MaxBtn.ZIndex = 301
+        MaxBtn.Parent = Menu
+        Instance.new("UICorner", MaxBtn).CornerRadius = UDim.new(0, 5)
+
+        MinusBtn.Activated:Connect(function()
+            ClickSound:Play()
+            buttonSpeeds[nameKey] = math.clamp(buttonSpeeds[nameKey] - 5, 1, 100)
+            Label.Text = "⚡ " .. tostring(buttonSpeeds[nameKey])
+        end)
+
+        PlusBtn.Activated:Connect(function()
+            ClickSound:Play()
+            buttonSpeeds[nameKey] = math.clamp(buttonSpeeds[nameKey] + 5, 1, 100)
+            Label.Text = "⚡ " .. tostring(buttonSpeeds[nameKey])
+        end)
+
+        MaxBtn.Activated:Connect(function()
+            ClickSound:Play()
+            buttonSpeeds[nameKey] = 100
+            Label.Text = "⚡ 100"
+        end)
+
+        activeSpeedPanels[nameKey] = Menu
+    end
+
+    -- ORIGINAL BUTTON CREATION SYSTEM
+    local function makeButton(nameKey, titleText, x, y, w, h)
+        local container = Instance.new("Frame")
+        container.Name = nameKey .. "Container"
+        container.Size = UDim2.new(0, w, 0, h)
+        container.Position = UDim2.new(0, x, 0, y)
+        container.BackgroundTransparency = 1
+        container.ZIndex = 25
+        container.Parent = Main
+
+        local button = Instance.new("TextButton")
+        button.Name = nameKey .. "Button"
+        button.Size = UDim2.new(1, -30, 1, 0)
+        button.Position = UDim2.new(0, 0, 0, 0)
+        button.BackgroundColor3 = Color3.fromRGB(5, 22, 12)
+        button.Text = titleText
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
+        button.TextSize = 10
+        button.Font = Enum.Font.GothamBold
+        button.AutoButtonColor = false
+        button.ZIndex = 25
+        button.Parent = container
+
+        Instance.new("UICorner", button).CornerRadius = UDim.new(0, 7)
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 1.5
+        stroke.Color = Color3.fromRGB(0, 255, 120)
+        stroke.Parent = button
+
+        addLuxuryGradient(button)
+
+        local arrow = Instance.new("TextButton")
+        arrow.Name = "Arrow"
+        arrow.Size = UDim2.new(0, 26, 1, 0)
+        arrow.Position = UDim2.new(1, -26, 0, 0)
+        arrow.BackgroundColor3 = Color3.fromRGB(8, 32, 18)
+        arrow.Text = "▼"
+        arrow.TextColor3 = Color3.fromRGB(0, 255, 150)
+        arrow.TextSize = 12
+        arrow.Font = Enum.Font.GothamBlack
+        arrow.ZIndex = 26
+        arrow.Parent = container
+
+        Instance.new("UICorner", arrow).CornerRadius = UDim.new(0, 7)
+
+        local arrowStroke = Instance.new("UIStroke")
+        arrowStroke.Thickness = 1
+        arrowStroke.Color = Color3.fromRGB(0, 255, 120)
+        arrowStroke.Parent = arrow
+
+        arrow.Activated:Connect(function()
+            ClickSound:Play()
+            toggleSpeedMenu(nameKey, container)
+        end)
+
+        return button
+    end
+
+    -- ORIGINAL POSITIONS RE-ESTABLISHED
+    local btnW = (mainW - 25) / 2
+    local HeadStarButton = makeButton("HeadStar", "🌀 HEAD SPIRAL: OFF", 10, 148, btnW, 40)
+    local DNAButton = makeButton("DNA", "🧬 DNA: OFF", 15 + btnW, 148, btnW, 40)
+    local AttackButton = makeButton("Attack", "⚔️ ATTACK: OFF", 10, 194, btnW, 40)
+    local SkyButton = makeButton("Sky", "🌌 HIGH SKY: OFF", 15 + btnW, 194, btnW, 40)
+    local TornadoButton = makeButton("Tornado", "🌪 TORNADO (HIGH): OFF", 10, 240, mainW - 20, 40)
+    local TargetFollowButton = makeButton("TargetFollow", "🎯 FOLLOW TARGET: OFF", 10, 286, mainW - 20, 42)
+
+    -- PHYSICS SETUP
+    local GrabEvents = ReplicatedStorage:FindFirstChild("GrabEvents")
+    local SetNetworkOwner = GrabEvents and GrabEvents:FindFirstChild("SetNetworkOwner")
+
+    local function isMovementActive()
+        return isHeadStarActive or isDNAActive or isAttackActive or isSkyActive or isTornadoActive or isTargetFollowActive
+    end
+
+    local function releaseAllProps()
+        for part, data in pairs(activeProps) do
+            if part and part:IsDescendantOf(Workspace) then
+                if data.AP then data.AP.Enabled = false end
+                if data.AO then data.AO.Enabled = false end
+                pcall(function() part.Anchored = false end)
+            end
+        end
+        stopModeSound()
+    end
+
+    local function enableAllProps()
+        for part, data in pairs(activeProps) do
+            if part and part:IsDescendantOf(Workspace) then
+                pcall(function() part.Anchored = false end)
+                if data.AP then
+                    data.AP.Position = part.Position
+                    data.AP.Enabled = true
+                end
+                if data.AO then
+                    data.AO.CFrame = part.CFrame
+                    data.AO.Enabled = true
+                end
+            end
+        end
+    end
+
+    local function syncPropState()
+        if isMovementActive() then
+            enableAllProps()
+        else
+            releaseAllProps()
+        end
+    end
+
+    local function getTargetRoot()
+        local player = targetPlayer or LocalPlayer
+        if player and player.Character then
+            return player.Character:FindFirstChild("HumanoidRootPart")
+        end
+        return nil
+    end
+
+    local function isValidProp(part)
+        if not part
+        or not part:IsA("BasePart")
+        or not part:IsDescendantOf(Workspace)
+        or part.Anchored then
+            return false
+        end
+
+        local model = part:FindFirstAncestorOfClass("Model")
+        if model and model:FindFirstChildOfClass("Humanoid") then
+            return false
+        end
+
+        return true
+    end
+
+    local function attachPhysicsToProp(part)
+        if not isValidProp(part) or activeProps[part] then return end
+
+        pcall(function()
+            if SetNetworkOwner then
+                SetNetworkOwner:FireServer(part, true)
+            end
+        end)
+
+        local attachment = Instance.new("Attachment")
+        attachment.Name = "XR_TornadoAttachment"
+        attachment.Parent = part
+
+        local AO = Instance.new("AlignOrientation")
+        AO.Name = "XR_TornadoOrientation"
+        AO.Mode = Enum.OrientationAlignmentMode.OneAttachment
+        AO.Attachment0 = attachment
+        AO.MaxTorque = math.huge
+        AO.MaxAngularVelocity = math.huge
+        AO.Responsiveness = 200
+        AO.Enabled = false
+        AO.Parent = part
+
+        local AP = Instance.new("AlignPosition")
+        AP.Name = "XR_TornadoPosition"
+        AP.Mode = Enum.PositionAlignmentMode.OneAttachment
+        AP.Attachment0 = attachment
+        AP.MaxForce = math.huge
+        AP.MaxVelocity = math.huge
+        AP.Responsiveness = 200
+        AP.RigidityEnabled = false
+        AP.Enabled = false
+        AP.Parent = part
+
+        globalItemCount += 1
+
+        activeProps[part] = {
+            AP = AP,
+            AO = AO,
+            Attachment = attachment,
+            Section = ((globalItemCount - 1) % 3) + 1,
+            SubSlot = ((globalItemCount - 1) % 10),
+            AngleOffset = (globalItemCount * 0.75) % (math.pi * 2),
+            OrderIndex = globalItemCount
+        }
+
+        if isMovementActive() then
+            AP.Enabled = true
+            AO.Enabled = true
+        else
+            AP.Enabled = false
+            AO.Enabled = false
+            pcall(function() part.Anchored = false end)
+        end
+    end
+
+    local function stopAllModes()
+        isHeadStarActive = false
+        isDNAActive = false
+        isAttackActive = false
+        isSkyActive = false
+        isTornadoActive = false
+        isTargetFollowActive = false
+    end
+
+    local function updateButtonStates()
+        HeadStarButton.Text = "🌀 HEAD SPIRAL: " .. (isHeadStarActive and "ON" or "OFF")
+        DNAButton.Text = "🧬 DNA: " .. (isDNAActive and "ON" or "OFF")
+        AttackButton.Text = "⚔️ ATTACK: " .. (isAttackActive and "ON" or "OFF")
+        SkyButton.Text = "🌌 HIGH SKY: " .. (isSkyActive and "ON" or "OFF")
+        TornadoButton.Text = "🌪 TORNADO (HIGH): " .. (isTornadoActive and "ON" or "OFF")
+        TargetFollowButton.Text = "🎯 FOLLOW TARGET: " .. (isTargetFollowActive and "ON" or "OFF")
+        syncPropState()
+    end
+
+    -- CONNECTIONS
+    HeadStarButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isHeadStarActive then stopAllModes() else stopAllModes() isHeadStarActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    DNAButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isDNAActive then stopAllModes() else stopAllModes() isDNAActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    AttackButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isAttackActive then stopAllModes() else stopAllModes() isAttackActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    SkyButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isSkyActive then stopAllModes() else stopAllModes() isSkyActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    TornadoButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isTornadoActive then stopAllModes() else stopAllModes() isTornadoActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    TargetFollowButton.Activated:Connect(function()
+        ClickSound:Play()
+        if isTargetFollowActive then stopAllModes() else stopAllModes() isTargetFollowActive = true end
+        updateTargetText() updateButtonStates()
+    end)
+
+    -- GRAB DETECTOR
+    Workspace.ChildAdded:Connect(function(child)
+        if child.Name ~= "GrabParts" then return end
+        task.spawn(function()
+            local grabPart = child:WaitForChild("GrabPart", 2)
+            if not grabPart then return end
+            local weld = grabPart:FindFirstChildOfClass("WeldConstraint") or grabPart:WaitForChild("WeldConstraint", 2)
+            if not weld then return end
+            local part = weld.Part1
+            if isValidProp(part) then
+                attachPhysicsToProp(part)
+            end
+        end)
+    end)
+
+    -- MAIN MOVEMENT LOOP
+    RunService.Stepped:Connect(function(_, deltaTime)
+        if not isMovementActive() then
+            for part, data in pairs(activeProps) do
+                if part and part:IsDescendantOf(Workspace) then
+                    if data.AP then data.AP.Enabled = false end
+                    if data.AO then data.AO.Enabled = false end
+                    pcall(function() part.Anchored = false end)
+                end
+            end
+            stopModeSound()
+            return
+        end
+
+        for part, data in pairs(activeProps) do
+            if part and part:IsDescendantOf(Workspace) then
+                pcall(function() part.Anchored = false end)
+                if data.AP then data.AP.Enabled = true end
+                if data.AO then data.AO.Enabled = true end
+            end
+        end
+
+        local rawT = os.clock()
+
+        -- FOLLOW TARGET MODE
+        if isTargetFollowActive then
+            playModeSound("TargetFollow", buttonSpeeds.TargetFollow)
+            local spd = buttonSpeeds.TargetFollow * 0.15
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local centerPos = root.Position
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP then
+                        local i = data.OrderIndex or 1
+                        local angle = t * 3.2 + (i * 0.5)
+                        local radius = 8 + math.sin(t * 2 + i) * 2
+                        local height = 4 + math.cos(t * 2.5 + i) * 3
+
+                        local pos = centerPos + Vector3.new(
+                            math.cos(angle) * radius,
+                            height,
+                            math.sin(angle) * radius
+                        )
+
+                        data.AP.Position = pos
+                        data.AO.CFrame = CFrame.lookAt(part.Position, centerPos + Vector3.new(0, height, 0))
+                    end
+                end
+            end
+
+        -- TORNADO ELEVADO
+        elseif isTornadoActive then
+            playModeSound("Tornado", buttonSpeeds.Tornado)
+            local spd = buttonSpeeds.Tornado * 0.15
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local centerPos = root.Position
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP then
+                        local section = data.Section or 1
+                        local slot = data.SubSlot or 0
+                        local offset = data.AngleOffset or 0
+
+                        local height = (section == 1 and 25) or (section == 2 and 42) or 65
+                        local radius = (section == 1 and 18) or (section == 2 and 13) or 7
+                        local angle = t * (3.5 + section * 0.7) + offset + slot * 0.45
+                        local yWave = math.sin(t * 3 + slot) * 3
+
+                        local pos = centerPos + Vector3.new(
+                            math.cos(angle) * radius,
+                            height + yWave,
+                            math.sin(angle) * radius
+                        )
+
+                        data.AP.Position = pos
+                        data.AO.CFrame = CFrame.lookAt(part.Position, centerPos + Vector3.new(0, height, 0))
+                    end
+                end
+            end
+
+        -- ATTACK MODE
+        elseif isAttackActive then
+            playModeSound("Attack", buttonSpeeds.Attack)
+            local spd = buttonSpeeds.Attack * 0.2
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local center = root.Position
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP then
+                        local i = data.OrderIndex or 1
+                        local angle = t * 15 + i
+                        local radius = math.sin(t * 8 + i) * 6
+                        local offset = Vector3.new(
+                            math.cos(angle) * radius,
+                            math.sin(t * 10 + i) * 3,
+                            math.sin(angle) * radius
+                        )
+
+                        data.AP.Position = center + offset
+                        data.AO.CFrame = CFrame.lookAt(part.Position, center)
+                    end
+                end
+            end
+
+        -- HIGH SKY MODE
+        elseif isSkyActive then
+            playModeSound("Sky", buttonSpeeds.Sky)
+            local spd = buttonSpeeds.Sky * 0.1
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local center = root.Position + Vector3.new(0, HIGH_SKY_ALTITUDE, 0)
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP then
+                        local i = data.OrderIndex or 1
+                        local angle = i * 0.4 + t * 0.8
+                        local radius = 12 + (i % 5) * 3
+                        local pos = center + Vector3.new(
+                            math.cos(angle) * radius,
+                            math.sin(t * 2 + i) * 2,
+                            math.sin(angle) * radius
+                        )
+
+                        data.AP.Position = pos
+                        data.AO.CFrame = CFrame.Angles(0, angle, 0)
+                    end
+                end
+            end
+
+        -- HEAD SPIRAL
+        elseif isHeadStarActive then
+            playModeSound("HeadStar", buttonSpeeds.HeadStar)
+            local spd = buttonSpeeds.HeadStar * 0.15
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local center = root.Position
+                local selected = {}
+
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP and data.OrderIndex then
+                        table.insert(selected, {Part = part, Data = data})
+                    end
+                end
+
+                table.sort(selected, function(a, b)
+                    return a.Data.OrderIndex < b.Data.OrderIndex
+                end)
+
+                local amount = math.min(#selected, HEAD_STAR_MAX)
+
+                for i = 1, amount do
+                    local item = selected[i]
+                    local part = item.Part
+                    local data = item.Data
+
+                    local seed = data.OrderIndex * 13.713
+                    local step = i - 1
+
+                    local spiralAngle = step * SPIRAL_TURN + t * SPIRAL_SPACING
+                    local baseRadius = SPIRAL_START_RADIUS + step * SPIRAL_SPACING
+                    local personalDistance = math.sin(seed * 2.31) * SPIRAL_RANDOM_DISTANCE
+                    local radius = baseRadius + personalDistance + math.sin(t * 2 + seed) * SPIRAL_RADIUS_WAVE
+                    local personalAngle = math.sin(seed) * SPIRAL_RANDOM_ANGLE
+                    local finalAngle = spiralAngle + personalAngle
+                    local verticalStep = math.sin(step * 0.12) * 2
+                    local wave = math.sin(t * 2.5 + seed) * SPIRAL_WAVE
+                    local side = math.cos(t * 3 + seed) * 1.5
+
+                    local pos = center + Vector3.new(
+                        math.cos(finalAngle) * radius + side,
+                        HEAD_STAR_HEIGHT + verticalStep + wave,
+                        math.sin(finalAngle) * radius + side
+                    )
+
+                    data.AP.Position = pos
+                    data.AO.CFrame = CFrame.Angles(
+                        t * 10 + seed,
+                        t * 13.5 + seed,
+                        t * 7.5 + seed
+                    )
+                end
+            end
+
+        -- DNA
+        elseif isDNAActive then
+            playModeSound("DNA", buttonSpeeds.DNA)
+            local spd = buttonSpeeds.DNA * 0.15
+            local t = rawT * spd
+            local root = getTargetRoot()
+            if root then
+                local center = root.Position + Vector3.new(0, DNA_HEIGHT, 0)
+
+                for part, data in pairs(activeProps) do
+                    if part and part:IsDescendantOf(Workspace) and data.AP then
+                        local i = data.OrderIndex
+                        local pairIndex = math.floor((i - 1) / 2)
+                        local side = ((i - 1) % 2 == 0) and -1 or 1
+                        local height = (pairIndex % 12) * DNA_STEP_HEIGHT
+                        local angle = pairIndex * 0.55 + t * 1.8
+                        local radius = DNA_RADIUS
+
+                        local x = math.cos(angle) * radius * side
+                        local z = math.sin(angle) * radius * side
+                        local wave = math.sin(t * 3 + pairIndex) * DNA_WAVE
+
+                        local pos = center + Vector3.new(x, height + wave, z)
+
+                        data.AP.Position = pos
+                        data.AO.CFrame = CFrame.Angles(0, angle, t * 2 + data.OrderIndex)
+                    end
+                end
+            end
+        end
+    end)
+
+    -- MINIMIZE
+    local minimized = false
+    MinButton.Activated:Connect(function()
+        minimized = not minimized
+        if minimized then
+            Main.Size = UDim2.new(0, mainW, 0, 40)
+            for _, child in ipairs(Main:GetChildren()) do
+                if child ~= Title and child ~= CloseButton and child ~= MinButton and child ~= Background and child ~= UIScale then
+                    if child:IsA("GuiObject") then child.Visible = false end
+                end
+            end
+        else
+            Main.Size = UDim2.new(0, mainW, 0, mainH)
+            for _, child in ipairs(Main:GetChildren()) do
+                if child:IsA("GuiObject") and child ~= Background and child ~= Title and child ~= CloseButton and child ~= MinButton and child ~= UIScale then
+                    child.Visible = true
+                end
+            end
+            Dropdown.Visible = false
+        end
+    end)
+
+    -- CLOSE
+    CloseButton.Activated:Connect(function()
+        stopModeSound()
+        for part, data in pairs(activeProps) do
+            pcall(function()
+                if data.AP then data.AP:Destroy() end
+                if data.AO then data.AO:Destroy() end
+                if data.Attachment then data.Attachment:Destroy() end
+                if part then part.Anchored = false end
+            end)
+        end
+        activeProps = {}
+        ScreenGui:Destroy()
+    end)
+
+    -- DRAG
+    local dragging = false
+    local dragStart, startPosition
+
+    local function updateDrag(input)
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(
+            startPosition.X.Scale, startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale, startPosition.Y.Offset + delta.Y
+        )
+    end
+
+    Title.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = Main.Position
+
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then
+                    dragging = false
+                end
+            end)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            updateDrag(input)
+        end
+    end)
+
+    -- INITIAL
+    isHeadStarActive = false
+    isDNAActive = false
+    isAttackActive = false
+    isSkyActive = false
+    isTornadoActive = false
+    isTargetFollowActive = false
+    targetPlayer = LocalPlayer
+    refreshTargets()
+    updateTargetText()
+    updateButtonStates()
+end
+
+PhoneButton.Activated:Connect(function() StartHub("Phone") end)
+PCButton.Activated:Connect(function() StartHub("PC") end)
+
+-- ROCKET TOGGLE BUTTON
+local rocketButton = Instance.new("TextButton")
+rocketButton.Name = "RocketButton"
+rocketButton.Size = UDim2.fromOffset(54, 54)
+rocketButton.Position = UDim2.new(0, 12, 0, 180)
+rocketButton.BackgroundColor3 = Color3.fromRGB(5, 25, 12)
+rocketButton.Text = "🌪"
+rocketButton.TextSize = 30
+rocketButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+rocketButton.Font = Enum.Font.GothamBlack
+rocketButton.AutoButtonColor = false
+rocketButton.ClipsDescendants = true
+rocketButton.ZIndex = 500
+rocketButton.Parent = ScreenGui
+
+Instance.new("UICorner", rocketButton).CornerRadius = UDim.new(0, 14)
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 255, 120)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 100, 50)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(4, 16, 9))
+})
+gradient.Rotation = 45
+gradient.Parent = rocketButton
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 255, 120)
+stroke.Thickness = 2.5
+stroke.Parent = rocketButton
+
+rocketButton.Activated:Connect(function()
+    local main = ScreenGui:FindFirstChild("Main")
+    if main then
+        main.Visible = not main.Visible
+    end
+end)
