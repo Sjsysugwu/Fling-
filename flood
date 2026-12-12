@@ -1,0 +1,353 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+local toysFolder = workspace:FindFirstChild(LocalPlayer.Name .. "SpawnedInToys") or Instance.new("Folder", workspace)
+toysFolder.Name = LocalPlayer.Name .. "SpawnedInToys"
+
+local GrabEvents = ReplicatedStorage:WaitForChild("GrabEvents")
+local SetNetworkOwner = GrabEvents:WaitForChild("SetNetworkOwner")
+local StickyPartEvent = ReplicatedStorage.PlayerEvents:WaitForChild("StickyPartEvent")
+
+local function SpawnShuriken(name)
+	if not LocalPlayer.Character then return end
+	local hrp = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	while not (LocalPlayer.CanSpawnToy.Value and not LocalPlayer.InPlot.Value) do
+		task.wait()
+	end
+
+	ReplicatedStorage.MenuToys.SpawnToyRemoteFunction:InvokeServer("NinjaShuriken", hrp.CFrame * CFrame.new(0, 15, 20), Vector3.zero)
+	
+	local shuriken = toysFolder:WaitForChild("NinjaShuriken", 2)
+	if not shuriken then return end
+
+	local soundPart = shuriken:WaitForChild("SoundPart", 1)
+	if not soundPart then 
+		ReplicatedStorage.MenuToys.DestroyToy:FireServer(shuriken)
+		return 
+	end
+
+	local start = tick()
+	while tick() - start < 1.5 do
+		SetNetworkOwner:FireServer(soundPart, soundPart.CFrame)
+		if soundPart:FindFirstChild("PartOwner") and soundPart.PartOwner.Value == LocalPlayer.Name then
+			break
+		end
+		RunService.RenderStepped:Wait()
+	end
+
+	if soundPart:FindFirstChild("PartOwner") and soundPart.PartOwner.Value == LocalPlayer.Name then
+		if not soundPart:FindFirstChild("BodyPosition") then
+			local bp = Instance.new("BodyPosition")
+			bp.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+			bp.D = 100
+			bp.Position = Vector3.new(math.random(-100000, 100000), 100000, math.random(-100000, 100000))
+			bp.Parent = soundPart
+		end
+		shuriken.Name = name
+		return shuriken
+	else
+		ReplicatedStorage.MenuToys.DestroyToy:FireServer(shuriken)
+	end
+end
+
+local function Flood()
+	local TsunamiShurikensNow = {}
+
+	print("Spawning shurikens for flood...")
+
+	while #TsunamiShurikensNow < 10 do
+		table.clear(TsunamiShurikensNow)
+		for _, v in toysFolder:GetChildren() do
+			if v.Name == "TsunamiShurikens" then
+				table.insert(TsunamiShurikensNow, v)
+			end
+		end
+
+		if #TsunamiShurikensNow < 10 then
+			SpawnShuriken("TsunamiShurikens")
+		end
+		task.wait()
+	end
+
+	local objectModel = workspace.Map.AlwaysHereTweenedObjects.Ocean.Object:FindFirstChild("ObjectModel")
+	if objectModel then
+		local oceanPart = nil
+		for _, v in objectModel:GetChildren() do
+			if v.Size == Vector3.new(1680, 80, 1712) then
+				oceanPart = v
+				break
+			end
+		end
+
+		if oceanPart then
+			for _, v in toysFolder:GetChildren() do
+				if v.Name == "TsunamiShurikens" then
+					local sticky = v:FindFirstChild("StickyPart")
+					if sticky then
+						sticky.Parent = nil
+						StickyPartEvent:FireServer(sticky, oceanPart, CFrame.new(-2.3e9, 2.3e9, -2.3e9))
+					end
+				end
+			end
+			print("Flood activated!")
+		end
+	end
+end
+
+-- FLOOD GUI (XR Ocean/Sand + Confirm)
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+local old = LocalPlayer:WaitForChild("PlayerGui"):FindFirstChild("XR_Flood_GUI")
+if old then old:Destroy() end
+
+-- THEMES
+local THEMES = {
+    OCEAN = {
+        colors = {
+            Color3.fromRGB(0,8,25),
+            Color3.fromRGB(0,95,170),
+            Color3.fromRGB(0,220,255)
+        },
+        border = Color3.fromRGB(60,230,255),
+        transparency = 0.25,
+        text = Color3.fromRGB(190,250,255),
+        textStroke = Color3.fromRGB(0,60,110)
+    },
+    SAND = {
+        colors = {
+            Color3.fromRGB(35,20,0),
+            Color3.fromRGB(190,140,50),
+            Color3.fromRGB(255,225,130)
+        },
+        border = Color3.fromRGB(255,215,110),
+        transparency = 0,
+        text = Color3.fromRGB(255,240,190),
+        textStroke = Color3.fromRGB(110,70,10)
+    }
+}
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "XR_Flood_GUI"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 999999
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.IgnoreGuiInset = true
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- دالات مساعدة (صندوق بتدرج وحد + نص)
+local function makeFill(parent, z)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale(1, 1)
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
+    fill.ZIndex = z
+    fill.Parent = parent
+
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(0, 12)
+
+    local gradient = Instance.new("UIGradient")
+    gradient.Parent = fill
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 2
+    stroke.Parent = fill
+
+    TweenService:Create(
+        gradient,
+        TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
+        {Rotation = 360}
+    ):Play()
+
+    return fill, gradient, stroke
+end
+
+local function applyTheme(fill, gradient, stroke, theme)
+    gradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, theme.colors[1]),
+        ColorSequenceKeypoint.new(0.5, theme.colors[2]),
+        ColorSequenceKeypoint.new(1, theme.colors[3])
+    })
+    stroke.Color = theme.border
+    fill.BackgroundTransparency = theme.transparency
+end
+
+local function makeLabel(parent, text, size, z)
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.fromScale(1, 1)
+    l.BackgroundTransparency = 1
+    l.Text = text
+    l.Font = Enum.Font.GothamBlack
+    l.TextSize = size
+    l.TextStrokeTransparency = 0.3
+    l.ZIndex = z
+    l.Parent = parent
+    return l
+end
+
+local function applyText(label, theme)
+    label.TextColor3 = theme.text
+    label.TextStrokeColor3 = theme.textStroke
+end
+
+-- BUTTON
+local button = Instance.new("TextButton")
+button.Name = "FloodButton"
+button.Size = UDim2.fromOffset(130, 50)
+button.AnchorPoint = Vector2.new(0.5, 0.5)
+button.Position = UDim2.new(0.5, 0, 0.5, 0)
+button.BackgroundTransparency = 1
+button.Text = ""
+button.ZIndex = 2
+button.Parent = gui
+
+local fill, gradient, stroke = makeFill(button, 1)
+local label = makeLabel(button, "Flood", 22, 3)
+
+local function setTheme(theme)
+    applyTheme(fill, gradient, stroke, theme)
+    applyText(label, theme)
+end
+
+setTheme(THEMES.OCEAN)
+
+-- CONFIRM DIALOG (Yes / No)
+local dialog = Instance.new("Frame")
+dialog.Name = "ConfirmDialog"
+dialog.Size = UDim2.fromOffset(280, 140)
+dialog.AnchorPoint = Vector2.new(0.5, 0.5)
+dialog.Position = UDim2.new(0.5, 0, 0.5, 0)
+dialog.BackgroundTransparency = 1
+dialog.Visible = false
+dialog.ZIndex = 10
+dialog.Parent = gui
+
+local dFill, dGrad, dStroke = makeFill(dialog, 10)
+applyTheme(dFill, dGrad, dStroke, THEMES.OCEAN)
+dFill.BackgroundTransparency = 0.1
+
+local title = makeLabel(dialog, "Activate Flood?", 22, 12)
+title.Size = UDim2.new(1, 0, 0, 60)
+title.Position = UDim2.fromOffset(0, 8)
+applyText(title, THEMES.OCEAN)
+
+local function makeChoice(text, theme, x)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(115, 44)
+    b.Position = UDim2.fromOffset(x, 80)
+    b.BackgroundTransparency = 1
+    b.Text = ""
+    b.ZIndex = 11
+    b.Parent = dialog
+
+    local f, g, s = makeFill(b, 11)
+    applyTheme(f, g, s, theme)
+    local l = makeLabel(b, text, 20, 13)
+    applyText(l, theme)
+    return b
+end
+
+local yesBtn = makeChoice("Yes", THEMES.OCEAN, 20)
+local noBtn = makeChoice("No", THEMES.SAND, 145)
+
+-- DRAG
+local dragging = false
+local moved = false
+local dragStart
+local startPosition
+
+button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        moved = false
+        dragStart = input.Position
+        startPosition = button.Position
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if not dragging then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+        local delta = input.Position - dragStart
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+            moved = true
+        end
+
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        local screen = camera.ViewportSize
+        local x = math.clamp(startPosition.X.Offset + delta.X, 65, screen.X - 65)
+        local y = math.clamp(startPosition.Y.Offset + delta.Y, 25, screen.Y - 25)
+
+        button.Position = UDim2.new(0, x, 0, y)
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- FLOOD ACTION
+local busy = false
+
+local function runFlood()
+    if busy then return end
+
+    if type(Flood) ~= "function" then
+        label.Text = "Flood Missing"
+        setTheme(THEMES.SAND)
+        task.delay(1.5, function()
+            label.Text = "Flood"
+            setTheme(THEMES.OCEAN)
+        end)
+        return
+    end
+
+    busy = true
+    label.Text = "Loading..."
+    setTheme(THEMES.SAND)
+
+    task.spawn(function()
+        local ok = pcall(Flood)
+
+        if not ok then
+            label.Text = "Error"
+            task.wait(1.5)
+        end
+
+        label.Text = "Flood"
+        setTheme(THEMES.OCEAN)
+        busy = false
+    end)
+end
+
+-- الكبس على الزر يفتح النافذة
+button.Activated:Connect(function()
+    if moved or busy then return end
+    dialog.Visible = true
+end)
+
+-- Yes يشغّل الفلود
+yesBtn.Activated:Connect(function()
+    dialog.Visible = false
+    runFlood()
+end)
+
+-- No يسكّر النافذة وما يسوي شي
+noBtn.Activated:Connect(function()
+    dialog.Visible = false
+end)
