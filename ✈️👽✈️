@@ -1,0 +1,239 @@
+--[[====================================================================
+    UFO Pulsar Controller (نسخة مبسطة)
+====================================================================]]--
+
+local Players    = game:GetService("Players")
+local Workspace  = game:GetService("Workspace")
+local RS         = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LP         = Players.LocalPlayer
+
+local setowner        = RS.GrabEvents.SetNetworkOwner
+local StickyPartEvent = RS.PlayerEvents.StickyPartEvent
+local SpawnToy        = RS.MenuToys.SpawnToyRemoteFunction
+
+-- ===== الحالة =====
+local targetUFO = nil
+local targetUFOObj = nil
+local isSpinning = false
+local spinRPM = 250
+local tiltX = 45
+local tiltZ = 0
+local originalCFrame = nil
+local angle = 0
+
+-- ===== دوال مساعدة =====
+local function getHRP()
+	local c = LP.Character
+	return c and c:FindFirstChild("HumanoidRootPart")
+end
+
+local function getBackpack()
+	return Workspace:FindFirstChild(LP.Name .. "SpawnedInToys")
+end
+
+local function spawnShurikens(count)
+	local hrp = getHRP()
+	if not hrp then return false end
+	local cf = hrp.CFrame * CFrame.new(0, 3, 0)
+	for _ = 1, count do
+		SpawnToy:InvokeServer("NinjaShuriken", cf, Vector3.zero)
+		task.wait(0.05)
+	end
+	return true
+end
+
+local function setupUFO()
+	local obj = Workspace.Map.AlwaysHereTweenedObjects:FindFirstChild("OuterUFO")
+	if not obj then
+		warn("OuterUFO مش موجود")
+		return false
+	end
+
+	local objectFolder = obj:FindFirstChild("Object")
+	local model = objectFolder and objectFolder:FindFirstChild("ObjectModel")
+	targetUFO = model and model:FindFirstChild("Body")
+	targetUFOObj = objectFolder
+
+	if not targetUFO then
+		warn("Body تاع الـ UFO مش موجود")
+		return false
+	end
+
+	spawnShurikens(10)
+	task.wait(1)
+
+	local backpack = getBackpack()
+	if not backpack then
+		warn("SpawnedInToys مش موجود")
+		return false
+	end
+
+	for i = 1, 10 do
+		local shur = backpack:FindFirstChild("NinjaShuriken")
+		if not shur then break end
+		shur.Name = tostring(i)
+		local sticky = shur:FindFirstChild("StickyPart")
+		if sticky then
+			StickyPartEvent:FireServer(sticky, targetUFO, CFrame.new())
+		end
+	end
+
+	for _ = 1, 50 do
+		setowner:FireServer(targetUFO, targetUFO.CFrame)
+		task.wait()
+	end
+
+	local attach = targetUFO:FindFirstChild("ObjectModelAttachment")
+	if attach then attach:Destroy() end
+
+	if targetUFOObj then
+		local follow = targetUFOObj:FindFirstChild("FollowThisPart")
+		if follow then
+			local ap = follow:FindFirstChild("AlignPosition")
+			local ao = follow:FindFirstChild("AlignOrientation")
+			if ap then ap.Attachment0 = nil end
+			if ao then ao.Attachment0 = nil end
+		end
+	end
+
+	originalCFrame = targetUFO.CFrame
+	print("[Pulsar] تم السيطرة على الـ UFO")
+	return true
+end
+
+-- ===== الثيمات =====
+local SAND = {
+	colors = {
+		Color3.fromRGB(30, 70, 45),
+		Color3.fromRGB(190, 200, 195),
+		Color3.fromRGB(255, 195, 40)
+	},
+	border = Color3.fromRGB(255, 215, 80),
+	text = Color3.fromRGB(255, 245, 210),
+	textStroke = Color3.fromRGB(75, 55, 15)
+}
+
+local THIRD = {
+	colors = {
+		Color3.fromRGB(90, 0, 0),
+		Color3.fromRGB(0, 180, 45),
+		Color3.fromRGB(255, 20, 35)
+	},
+	border = Color3.fromRGB(0, 255, 70),
+	text = Color3.fromRGB(255, 255, 255),
+	textStroke = Color3.fromRGB(70, 0, 0)
+}
+
+-- ===== الواجهة =====
+local gui = Instance.new("ScreenGui")
+gui.ResetOnSpawn = false
+gui.Parent = LP:WaitForChild("PlayerGui")
+
+local function createFancyButton(text, y, parent, theme)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(150, 46)
+	b.Position = UDim2.new(1, -160, 0, y)
+	b.Text = text
+	b.BackgroundColor3 = theme.colors[1]
+	b.TextColor3 = theme.text
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 16
+	b.AutoButtonColor = false
+	b.Parent = parent
+
+	-- تدرج لوني
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, theme.colors[1]),
+		ColorSequenceKeypoint.new(0.5, theme.colors[2]),
+		ColorSequenceKeypoint.new(1, theme.colors[3])
+	})
+	gradient.Rotation = 0
+	gradient.Parent = b
+
+	-- البوردر
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = theme.border
+	stroke.Thickness = 1.8
+	stroke.Transparency = 0.1
+	stroke.Parent = b
+
+	-- ظل النص
+	b.TextStrokeColor3 = theme.textStroke
+	b.TextStrokeTransparency = 0.4
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = b
+
+	-- حركة اللون المستمرة (يدور سوا)
+	task.spawn(function()
+		while b and b.Parent do
+			local tween = TweenService:Create(gradient, TweenInfo.new(3.5, Enum.EasingStyle.Linear), {
+				Rotation = gradient.Rotation + 360
+			})
+			tween:Play()
+			tween.Completed:Wait()
+		end
+	end)
+
+	return b
+end
+
+local holder = Instance.new("Frame")
+holder.Size = UDim2.fromScale(1, 1)
+holder.BackgroundTransparency = 1
+holder.Visible = false
+holder.Parent = gui
+
+-- زر القائمة (👽GO) - ثيم SAND
+local menuBtn = createFancyButton("👽GO", 10, gui, SAND)
+menuBtn.Activated:Connect(function()
+	holder.Visible = not holder.Visible
+end)
+
+-- زر أمواجي (✈️👽✈️) - ثيم THIRD
+local spinBtn = createFancyButton("✈️👽✈️", 65, holder, THIRD)
+spinBtn.Activated:Connect(function()
+	if not targetUFO then
+		local success = setupUFO()
+		if not success then return end
+	end
+
+	isSpinning = true
+	print("[Pulsar] أمواجي فضائي شغالة")
+end)
+
+-- زر مسح (🗑👽🗑) - ثيم THIRD
+local resetBtn = createFancyButton("🗑👽🗑", 120, holder, THIRD)
+resetBtn.Activated:Connect(function()
+	isSpinning = false
+
+	if targetUFO and originalCFrame then
+		targetUFO.CFrame = originalCFrame
+	end
+
+	targetUFO = nil
+	targetUFOObj = nil
+	angle = 0
+	print("[Pulsar] تم المسح")
+end)
+
+-- ===== حلقة الدوران =====
+RunService.Heartbeat:Connect(function(dt)
+	if not targetUFO or not targetUFO.Parent then return end
+
+	if isSpinning then
+		local radPerSec = (spinRPM / 60) * (2 * math.pi)
+		angle = angle + (radPerSec * dt)
+
+		local rotX = CFrame.Angles(math.rad(tiltX), 0, 0)
+		local rotZ = CFrame.Angles(0, 0, math.rad(tiltZ))
+		local spin = CFrame.Angles(0, angle, 0)
+
+		local pos = targetUFO.Position
+		targetUFO.CFrame = CFrame.new(pos) * rotX * rotZ * spin
+	end
+end)
